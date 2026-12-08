@@ -254,6 +254,76 @@ class TursoClientTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             client.execute("SELECT * FROM projects")
 
+    def test_libsql_url_rewritten_to_https(self):
+        """Regression test (2026-12-09): TURSO_DATABASE_URL is a
+        libsql:// URL, which urllib cannot open at all (URLError:
+        unknown url type: 'libsql'). The client must rewrite it to
+        https:// before posting to /v2/pipeline."""
+        seen = {}
+
+        def fake_opener(req, timeout=None):
+            seen["url"] = req.full_url
+            payload = {"results": [{
+                "type": "ok",
+                "response": {"type": "execute", "result": {
+                    "cols": [], "rows": [],
+                    "affected_row_count": 0,
+                    "last_insert_rowid": "0",
+                }},
+            }]}
+            return FakeTursoResponse(payload)
+
+        client = TursoDB(
+            "libsql://grant-eval-anubhav-verma.turso.io/",
+            "tok", opener=fake_opener)
+        client.execute("SELECT 1")
+        self.assertEqual(
+            seen["url"],
+            "https://grant-eval-anubhav-verma.turso.io/v2/pipeline")
+
+    def test_libsql_url_without_trailing_slash(self):
+        seen = {}
+
+        def fake_opener(req, timeout=None):
+            seen["url"] = req.full_url
+            payload = {"results": [{
+                "type": "ok",
+                "response": {"type": "execute", "result": {
+                    "cols": [], "rows": [],
+                    "affected_row_count": 0,
+                    "last_insert_rowid": "0",
+                }},
+            }]}
+            return FakeTursoResponse(payload)
+
+        client = TursoDB(
+            "libsql://grant-eval-anubhav-verma.turso.io",
+            "tok", opener=fake_opener)
+        client.execute("SELECT 1")
+        self.assertEqual(
+            seen["url"],
+            "https://grant-eval-anubhav-verma.turso.io/v2/pipeline")
+
+    def test_explicit_https_url_unchanged(self):
+        seen = {}
+
+        def fake_opener(req, timeout=None):
+            seen["url"] = req.full_url
+            payload = {"results": [{
+                "type": "ok",
+                "response": {"type": "execute", "result": {
+                    "cols": [], "rows": [],
+                    "affected_row_count": 0,
+                    "last_insert_rowid": "0",
+                }},
+            }]}
+            return FakeTursoResponse(payload)
+
+        client = TursoDB(
+            "https://example.turso.io", "tok", opener=fake_opener)
+        client.execute("SELECT 1")
+        self.assertEqual(seen["url"], "https://example.turso.io/v2/pipeline")
+
 
 # ---------------------------------------------------------------------------
 # HTTP handlers over localhost.

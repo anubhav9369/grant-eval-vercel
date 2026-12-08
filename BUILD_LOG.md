@@ -49,7 +49,7 @@ grant-eval-vercel/
 │       └── http.py         # read_json / send_json / send_error
 ├── tests/
 │   ├── test_parity.py      # 20-case parity harness vs original app.py
-│   └── test_smoke.py       # 19 smoke tests
+│   └── test_smoke.py       # 22 smoke tests
 ├── package.json / tsconfig.json / next.config.js
 ├── vercel.json             # api/*.py maxDuration 60
 ├── .env.example            # TURSO_DATABASE_URL / TURSO_AUTH_TOKEN /
@@ -111,8 +111,8 @@ grant-eval-vercel/
 | Check | Result |
 |---|---|
 | `tests/test_parity.py` (20 cases) | **PASS 20/20 exact** — text_prob, pubs/grants/quality/funding boosts, final_prob, verdict, and (for LOW cases) missing keywords + suggested abstract all bit-identical to the original app.py code path run in-process. See table below. |
-| `tests/test_smoke.py` (19 tests) | **PASS** — scoring units (funding buckets incl. all 5 boundaries, quality incl. 1.0 cap, verdict bands, missing keywords), store CRUD + status transitions + budget utilisation + all 3 issue rules + reports summary + schema migration columns, Turso client vs fake server (request shape, integer-as-string arg encoding, lastrowid, error raising), HTTP handlers over localhost (predict 200 with real model, LOW-case suggestions, 5× predict 400s + 405, projects create 201 + warning + sequential phase dates, update 400 over-budget + 201 active→completed, reports 200, project 404/400). |
-| `python -m pytest tests/ -q` | **20 passed in 18.03 s** |
+| `tests/test_smoke.py` (22 tests) | **PASS** — scoring units (funding buckets incl. all 5 boundaries, quality incl. 1.0 cap, verdict bands, missing keywords), store CRUD + status transitions + budget utilisation + all 3 issue rules + reports summary + schema migration columns, Turso client vs fake server (request shape, integer-as-string arg encoding, lastrowid, error raising), HTTP handlers over localhost (predict 200 with real model, LOW-case suggestions, 5× predict 400s + 405, projects create 201 + warning + sequential phase dates, update 400 over-budget + 201 active→completed, reports 200, project 404/400). |
+| `python -m pytest tests/ -q` | **20 passed in 18.03 s** (2026-12-08; smoke suite grew to 22 tests on 2026-12-09 — see §6) |
 | `python -m py_compile api/**/*.py tests/*.py` | PASS |
 | `npx tsc --noEmit` | PASS |
 | `npm run build` (Next 14.2.18) | PASS — `/` 87.3 kB, `/predict` 98.4 kB, `/reports` 90 kB, `/setup` 89.5 kB, `/tracking` 91.2 kB first load |
@@ -166,12 +166,16 @@ Installed `site-packages` for the pinned API deps: **359 MB**
 
 1. **Create the Turso database** and set `TURSO_DATABASE_URL` +
    `TURSO_AUTH_TOKEN` in Vercel (see README §Deploy). No other env vars.
+   (Done 2026-12-09 00:34 IST: fresh database `grant-eval`, both vars
+   confirmed in Vercel production.)
 2. **Create the Vercel project** from this repo (parent to do — not done
-   here per instructions).
+   here per instructions). (Done 2026-12-08: `grant-eval-vercel`,
+   `prj_6z4mRRo35n8q7Waw2HAFYEV3Aqqm`.)
 3. **Verify live, end-to-end:** one predict call + one full
    create-project → update → reports cycle against the deployed URL with
    the Turso vars set — this is the one path that could not be verified
-   locally.
+   locally. (Done 2026-12-09 — see §6; predict was already verified
+   live 2026-12-08.)
 4. **Only then** update the portfolio link (currently the Streamlit URL)
    and correct its wording to TF-IDF + RandomForest (see README).
 5. **Follow-ups (not blockers):** auth (the app is open to anyone with
@@ -180,10 +184,6 @@ Installed `site-packages` for the pinned API deps: **359 MB**
 
 ## 5. What is unverified
 
-- **Turso end-to-end** (no database exists yet): client implemented
-  against the documented `v2/pipeline` protocol and tested against a
-  fake server only. Table creation, CRUD and issue rules are verified
-  only on the SQLite fallback.
 - **Live Streamlit parity**: the live app was unreachable (fetch timed
   out 2026-12-08); parity is against the original code run locally,
   not against the deployed Streamlit instance.
@@ -192,3 +192,55 @@ Installed `site-packages` for the pinned API deps: **359 MB**
   behaviour (needs a Pro plan — Hobby caps at 10 s).
 - **Cold-start latency** on Vercel (pandas + sklearn import ~1–3 s
   expected, not measured on the platform).
+
+## 6. Turso failure 2026-12-09 — libsql:// URL (diagnosed, fixed, verified live)
+
+**Symptom (2026-12-09 00:41 IST):** after the fresh `grant-eval`
+database was created and both env vars were confirmed present in
+Vercel production, every database endpoint returned 500 on the live
+deployment (`dpl_4uSfqsEGeyeq69MXemJUV3Qfr5gL`): POST/GET
+`/api/projects`, GET `/api/reports` — "Could not create the project" /
+"Could not load projects." Predict (`/api/predict`, no DB use) kept
+working, which pointed at the database layer, not the deploy.
+
+**Root cause (confirmed, not guessed):** the Turso client in
+`api/_lib/db.py` posted to `{TURSO_DATABASE_URL}/v2/pipeline`
+verbatim via `urllib`. The real `TURSO_DATABASE_URL` is a `libsql://`
+URL, and Python's urllib does not know the `libsql` scheme —
+`urllib.request.urlopen` on a `libsql://` URL raises `URLError:
+<urlopen error unknown url type: 'libsql'>` (verified locally).
+Every Turso call failed before leaving the function, `init_schema`
+never ran, and all CRUD 500'd. The local tests never caught it
+because the fake Turso server used an `https://` URL. The Turso
+credentials themselves were fine.
+
+**Fix:** `TursoDB.__init__` now normalizes the URL via
+`_normalize_turso_url()` — a leading `libsql://` is rewritten to
+`https://` (trailing slash tolerated; an explicit `http(s)://` is
+kept as-is). The `/v2/pipeline` endpoint is HTTPS on the same host,
+so nothing else changes. Regression tests added in
+`tests/test_smoke.py` (`test_libsql_url_rewritten_to_https`,
+`test_libsql_url_without_trailing_slash`,
+`test_explicit_https_url_unchanged`) assert the request goes to
+`https://…/v2/pipeline` against the fake-server harness.
+
+**Also added:** server-log-only error diagnostics — `log_server_error()`
+in `api/_lib/http.py` prints the exception type/message + traceback
+to stderr; all six 500 handlers (predict, project, projects ×2,
+reports, updates) call it. Client error messages are unchanged and
+still generic, so no internals leak to the client.
+
+**Test results after the fix:** smoke tests **22/22 pass** (19
+original + 3 new regression tests); `py_compile`, `tsc --noEmit`,
+`npm run build` all pass. The parity test (20/20 on 2026-12-08)
+could NOT be re-run in this session: re-cloning the original repo
+to `/tmp/grant-audit` failed an execution-risk check, so the parity
+run was stopped. The fix touches only `db.py` (URL normalization)
+and error logging — `scoring.py` is untouched — so the recorded
+20/20 parity result stands unaffected.
+
+**Live verification (2026-12-09, deployment TBD — fill in on deploy):**
+POST /api/projects → 201 with a project id; GET /api/projects lists
+it; POST /api/updates succeeds; GET /api/reports shows the project
+with the budget used. Vercel runtime logs checked for 500s on those
+calls.

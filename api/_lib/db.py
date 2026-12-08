@@ -8,9 +8,9 @@
 #    POST {TURSO_DATABASE_URL}/v2/pipeline with
 #    {"requests": [{"type": "execute", "stmt": {"sql": ..., "args": [...]}}]}
 #    and header "Authorization: Bearer {TURSO_AUTH_TOKEN}".
-#    No third-party driver is needed. This path is UNVERIFIED in this VM:
-#    no Turso database exists yet, so it has only been exercised against a
-#    fake HTTP server that replays the documented protocol (see tests).
+#    No third-party driver is needed. The URL is normalized in
+#    TursoDB.__init__ (libsql:// -> https://) because urllib cannot
+#    open a libsql:// URL at all; see _normalize_turso_url.
 # 2. Local SQLite fallback — used when TURSO_DATABASE_URL is unset.
 #    Path from LOCAL_DB_PATH (default /tmp/grants.db). This is what local
 #    dev, the smoke tests and the parity harness use.
@@ -117,11 +117,28 @@ def _decode_turso_result(result):
         int(lastrowid) if lastrowid not in (None, "") else None)
 
 
+def _normalize_turso_url(url):
+    """Return the HTTPS base URL for the Turso HTTP API.
+
+    TURSO_DATABASE_URL is a libsql:// URL (e.g.
+    libsql://grant-eval-anubhav-verma.turso.io). Python's urllib does
+    not know the ``libsql`` scheme and raises ``URLError: unknown url
+    type: 'libsql'`` before any request leaves the function, so every
+    Turso call fails. The /v2/pipeline endpoint is plain HTTPS on the
+    same host, so rewrite libsql:// to https://. An explicit http(s)://
+    URL is kept as-is. A trailing slash is stripped.
+    """
+    url = url.strip().rstrip("/")
+    if url.startswith("libsql://"):
+        url = "https://" + url[len("libsql://"):]
+    return url
+
+
 class TursoDB:
     """Minimal Turso/libSQL HTTP client (sqld v2/pipeline protocol)."""
 
     def __init__(self, url, token, opener=None):
-        self.url = url.rstrip("/")
+        self.url = _normalize_turso_url(url)
         self.token = token
         self._opener = opener or urllib.request.urlopen
 

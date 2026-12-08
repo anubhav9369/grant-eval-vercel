@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler
 
 from _lib import store
 from _lib.db import get_db
-from _lib.http import read_json, send_error, send_json
+from _lib.http import log_server_error, read_json, send_error, send_json
 
 
 class handler(BaseHTTPRequestHandler):
@@ -65,6 +65,7 @@ class handler(BaseHTTPRequestHandler):
                                      progress, budget_used)
             project = store.get_project(db, project_id)
         except Exception:
+            log_server_error("updates: save failed")
             send_error(self, 500, "Could not save the update.")
             return
         send_json(self, 201, {"ok": True, "status": project.get("status")})

@@ -9,7 +9,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 
 from http.server import BaseHTTPRequestHandler
 
-from _lib.http import read_json, send_error, send_json
+from _lib.http import log_server_error, read_json, send_error, send_json
 from _lib.model import load_resources
 from _lib.scoring import predict
 
@@ -55,6 +55,7 @@ class handler(BaseHTTPRequestHandler):
                 funding_amount=funding_amount,
             )
         except Exception:
+            log_server_error("predict: prediction failed")
             send_error(self, 500, "Prediction failed. Please try again.")
             return
         result["researcher_name"] = data.get("researcher_name", "") or ""

@@ -14,7 +14,7 @@ from http.server import BaseHTTPRequestHandler
 
 from _lib import store
 from _lib.db import get_db
-from _lib.http import query_params, read_json, send_error, send_json
+from _lib.http import log_server_error, query_params, read_json, send_error, send_json
 
 
 def _parse_date(value):
@@ -33,6 +33,7 @@ class handler(BaseHTTPRequestHandler):
                 out.append(item)
             send_json(self, 200, {"projects": out})
         except Exception:
+            log_server_error("projects: list failed")
             send_error(self, 500, "Could not load projects.")
 
     def do_POST(self):
@@ -117,6 +118,7 @@ class handler(BaseHTTPRequestHandler):
                     phase_end.strftime("%Y-%m-%d"))
                 phase_start = phase_end + timedelta(days=1)
         except Exception:
+            log_server_error("projects: create failed")
             send_error(self, 500, "Could not create the project.")
             return
         send_json(self, 201, {"project_id": project_id, "warning": warning})

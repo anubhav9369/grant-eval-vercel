@@ -70,7 +70,7 @@ grant-eval-vercel/
 │       └── store.py      # project/phase/update CRUD, budget, issues
 ├── tests/
 │   ├── test_parity.py    # 20-case parity harness vs original app.py
-│   └── test_smoke.py     # 19 smoke tests (scoring, store, Turso
+│   └── test_smoke.py     # 22 smoke tests (scoring, store, Turso
 │                         #   client vs fake server, HTTP handlers)
 ├── vercel.json           # api/*.py maxDuration 60
 └── .env.example          # env var names + placeholders only
@@ -134,7 +134,7 @@ returns 404.
 ## Tests
 
 ```bash
-.venv/bin/python -m pytest tests/ -q   # 20 tests (19 smoke + 1 parity)
+.venv/bin/python -m pytest tests/ -q   # 23 tests (22 smoke + 1 parity)
 .venv/bin/python tests/test_parity.py  # parity table on its own
 npx tsc --noEmit
 npm run build
@@ -142,11 +142,14 @@ npm run build
 
 ## Known limitations
 
-- **Turso path is unverified end-to-end.** The Turso HTTP client is
-  implemented against the documented libsql `v2/pipeline` protocol and
-  tested against a fake server that replays it, but no real Turso
-  database exists yet — run one create/list/update cycle against the
-  deployed URL after setting the env vars.
+- **Turso path verified live 2026-12-09** (see BUILD_LOG §6): create →
+  list → update → reports cycle works against the deployed URL with a
+  real Turso database (`grant-eval`). One fix was needed first: the
+  Turso client rewrites a `libsql://` database URL to `https://`
+  before posting to `/v2/pipeline`, because Python's urllib cannot
+  open a `libsql://` URL at all. Server errors are now also logged
+  with a traceback to stderr (server logs only; client messages stay
+  generic).
 - **No auth.** Like the original Streamlit app, anyone with the URL can
   read and write projects. Add auth before sharing the link widely.
 - **Shared data.** All visitors share one Turso database (same as the

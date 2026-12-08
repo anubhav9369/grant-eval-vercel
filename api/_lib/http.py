@@ -1,6 +1,17 @@
 # api/_lib/http.py — shared request/response helpers for the API handlers.
 import json
+import sys
+import traceback
 from urllib.parse import parse_qs, urlparse
+
+
+def log_server_error(context):
+    """Print an exception's type/message + traceback to stderr (server
+    logs only). Call this in every 500 handler so the next failure is
+    diagnosable from the Vercel runtime logs. Never send internals to
+    the client — client error messages stay generic."""
+    print(f"[server-error] {context}", file=sys.stderr)
+    traceback.print_exc()
 
 
 def read_json(handler):

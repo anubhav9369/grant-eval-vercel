@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler
 
 from _lib import store
 from _lib.db import get_db
-from _lib.http import send_error, send_json
+from _lib.http import log_server_error, send_error, send_json
 
 
 class handler(BaseHTTPRequestHandler):
@@ -20,4 +20,5 @@ class handler(BaseHTTPRequestHandler):
             db = get_db()
             send_json(self, 200, store.reports_summary(db))
         except Exception:
+            log_server_error("reports: load failed")
             send_error(self, 500, "Could not load reports.")
