@@ -239,8 +239,15 @@ run was stopped. The fix touches only `db.py` (URL normalization)
 and error logging — `scoring.py` is untouched — so the recorded
 20/20 parity result stands unaffected.
 
-**Live verification (2026-12-09, deployment TBD — fill in on deploy):**
-POST /api/projects → 201 with a project id; GET /api/projects lists
-it; POST /api/updates succeeds; GET /api/reports shows the project
-with the budget used. Vercel runtime logs checked for 500s on those
-calls.
+**Live verification (2026-12-09 01:25 IST, deployment
+`dpl_7QNVWD3UDPkm2fbTtgCtUb4vgAiC`, commit `181fe94`, production):**
+POST /api/projects → **201** `{"project_id": 1}` (project "Diag
+Test 2", 1 phase, budget 1000); GET /api/projects → **200**, lists it
+with its phase; GET /api/project?id=1 → **200**, budget used 0.0;
+POST /api/updates (25%, $250) → **201** `{"ok": true, "status":
+"active"}`; GET /api/reports → **200**, 1 project, total_used 250.0,
+utilization 25.0%. Persistence is real Turso (create and reads
+happened in separate serverless invocations). Vercel runtime logs
+for the deployment show **0 × HTTP 500, 0 × `[server-error]`, 0 ×
+"unknown url type"**. The test project "Diag Test 2" was left in the
+live Turso database as proof of persistence.
