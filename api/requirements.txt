@@ -1,0 +1,16 @@
+# Pinned runtime dependencies for the Vercel Python serverless functions.
+# Pins verified 2026-12-08 by test-loading both .pkl files and running a
+# predict_proba call on Python 3.12.3 in this VM (scikit-learn 1.6.1,
+# numpy 2.2.3, pandas 2.2.3, joblib 1.4.2 — clean load, no warnings).
+# scipy is a transitive dependency of scikit-learn (pip resolves 1.18.1).
+#
+# Dropped on purpose (none is needed server-side):
+# - streamlit, plotly (frontend is Next.js; charts render client-side)
+# - torch, transformers, xgboost, shap (the live app never uses them;
+#   see README.md — the original README's SciBERT/XGBoost/SHAP claims
+#   do not match the shipped model, which is TF-IDF + RandomForest)
+# - awards_full_data.csv (39 MB, never read at runtime — excluded)
+joblib==1.4.2
+numpy==2.2.3
+pandas==2.2.3
+scikit-learn==1.6.1
