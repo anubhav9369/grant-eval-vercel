@@ -6,8 +6,11 @@
   built with the user's explicit approval (2026-12-08 20:40 IST).
 - **Plan followed:** `~/workspace/streamlit-to-vercel/audits/grant-eval.md` §7.
 - **Status:** Built and verified locally (tests + `tsc` + `next build` +
-  all 4 pages served 200 from the production build). **NOT deployed to
-  Vercel, NOT pushed yet at the time of writing** — see §5.
+  all 4 pages served 200 from the production build) and **pushed to
+  GitHub** (`anubhav9369/grant-eval-vercel`, commit
+  `689f0209510f0a9f8abc231299c69b48315253b1`, 34 files verified in the
+  remote tree). **NOT deployed to Vercel** — the parent creates the
+  Vercel project (see §5).
 
 ## 1. Files created
 
